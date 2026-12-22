@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>HD Colored ASCII Art, PNG & MP4 Generator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      min-height: 100dvh;
+      background: #04040c;
+      color: #e2e8f0;
+      font-family: Consolas, Menlo, "Courier New", monospace;
+      overflow-x: hidden;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px;
+      gap: 12px;
+    }
+    .controls {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      background: #0f1024;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #252850;
+    }
+    button, label.upload-btn {
+      background: #1d204a;
+      color: #ffffff;
+      border: 1px solid #3f468c;
+      padding: 10px 14px;
+      min-height: 40px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s ease;
+    }
+    button:hover, label.upload-btn:hover {
+      background: #2c316e;
+    }
+    button:active, label.upload-btn:active {
+      transform: scale(0.98);
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    label.upload-btn {
+      background: #2b3275;
+      border-color: #5661c9;
+    }
+    input[type="file"] { display: none; }
+
+    .slider-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #cbd5e1;
+      background: #090a18;
+      padding: 8px 12px;
+      border-radius: 7px;
+      border: 1px solid #1e2144;
+      min-height: 40px;
+    }
+    .slider-box input[type="range"] {
+      accent-color: #6366f1;
+      cursor: pointer;
+    }
+    .slider-box input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #6366f1;
+      cursor: pointer;
+    }
+    .slider-box label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    #status {
+      width: 100%;
+      text-align: center;
+      font-size: 12px;
+      color: #94a3b8;
+      padding-top: 2px;
+    }
+
+    .canvas-wrap {
+      width: 100%;
+      max-width: 1100px;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas {
+      border: 1px solid #1e2246;
+      border-radius: 6px;
+      width: auto;
+      max-width: 100%;
+      max-height: 72dvh;
+      height: auto;
+      display: block;
+      background: #04040c;
+    }
+
+    footer {
+      width: 100%;
+      max-width: 960px;
+      text-align: center;
+      font-size: 12px;
+      color: #94a3b8;
+      padding: 10px 14px;
+      border-top: 1px solid #1a1d3d;
+      line-height: 1.6;
+    }
+    footer a {
+      color: #818cf8;
+      text-decoration: none;
+      font-weight: bold;
+      transition: color 0.15s ease;
+    }
+    footer a:hover {
+      color: #a5b4fc;
+      text-decoration: underline;
+    }
+
+    /* Mobile Portrait & Small Screens */
+    @media (max-width: 640px) {
+      body {
+        padding: 10px;
+        gap: 10px;
+      }
+      .controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding: 10px;
+      }
+      label.upload-btn {
+        grid-column: 1 / -1;
+        width: 100%;
+        font-size: 14px;
+      }
+      .slider-box.detail-slider {
+        grid-column: 1 / -1;
+        width: 100%;
+        justify-content: space-between;
+      }
+      .slider-box.detail-slider input[type="range"] {
+        flex: 1;
+        min-width: 0;
+      }
+      .slider-box.edge-toggle {
+        justify-content: center;
+      }
+      #status {
+        grid-column: 1 / -1;
+        font-size: 11px;
+      }
+      canvas {
+        width: 100%;
+        max-height: 64dvh;
+      }
+      footer {
+        font-size: 11px;
+        padding: 8px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="controls">
+    <label class="upload-btn">
+      1. Select Photo
+      <input type="file" id="imageInput" accept="image/*" />
+    </label>
+
+    <div class="slider-box detail-slider">
+      <label for="colsRange">Detail:</label>
+      <input type="range" id="colsRange" min="140" max="360" step="10" value="260" />
+      <span id="colsVal">260</span>
+    </div>
+
+    <div class="slider-box edge-toggle">
+      <label for="sharpCheck">
+        <input type="checkbox" id="sharpCheck" checked /> Edge Boost
+      </label>
+    </div>
+
+    <button id="replayBtn">Replay Reveal</button>
+    <button id="pngBtn">Download PNG</button>
+    <button id="recordBtn">Download MP4</button>
+    <span id="status">Select a photo to generate HD colored ASCII...</span>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="asciiCanvas"></canvas>
+  </div>
+
+  <footer>
+    Copyright &copy; 2026 &bull; Created by <a href="https://www.instagram.com/electrifyingcodes/" target="_blank" rel="noopener noreferrer">@electrifyingcodes</a>
+  </footer>
+
+  <script>
+    // -------- SETTINGS --------
+    const BG_COLOR = "#04040c";
+    const INTRO_DURATION = 4.5;   // Seconds for random character draw-in
+    const RECORD_DURATION = 6.0;  // Total MP4 video length in seconds
+
+    // 70-level dense character ramp (dark -> bright) for micro-detail shading
+    const RAMP = " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+
+    const canvas = document.getElementById("asciiCanvas");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const statusEl = document.getElementById("status");
+    const imageInput = document.getElementById("imageInput");
+    const colsRange = document.getElementById("colsRange");
+    const colsVal = document.getElementById("colsVal");
+    const sharpCheck = document.getElementById("sharpCheck");
+    const replayBtn = document.getElementById("replayBtn");
+    const pngBtn = document.getElementById("pngBtn");
+    const recordBtn = document.getElementById("recordBtn");
+
+    let currentImg = null;
+    let animFrameId = null;
+    let startTime = 0;
+    let currentState = null;
+
+    colsRange.addEventListener("input", () => {
+      colsVal.textContent = colsRange.value;
+      if (currentImg) buildAscii(currentImg);
+    });
+
+    sharpCheck.addEventListener("change", () => {
+      if (currentImg) buildAscii(currentImg);
+    });
+
+    imageInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          currentImg = img;
+          buildAscii(img);
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function sharpenLuma(lumaArr, w, h, amount = 0.65) {
+      const out = new Float32Array(lumaArr.length);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const idx = y * w + x;
+          if (x === 0 || y === 0 || x === w - 1 || y === h - 1) {
+            out[idx] = lumaArr[idx];
+            continue;
+          }
+          const center = lumaArr[idx] * 5;
+          const neighbors =
+            lumaArr[idx - 1] +
+            lumaArr[idx + 1] +
+            lumaArr[idx - w] +
+            lumaArr[idx + w];
+          const sharp = center - neighbors;
+          out[idx] = lumaArr[idx] * (1 - amount) + sharp * amount;
+        }
+      }
+      return out;
+    }
+
+    function drawAsciiFrame(targetCtx, state, progress) {
+      const { cols, rows, charGrid, colorGrid, appearThreshold, fontStr, charW, charH, width, height } = state;
+
+      targetCtx.fillStyle = BG_COLOR;
+      targetCtx.fillRect(0, 0, width, height);
+
+      targetCtx.font = fontStr;
+      targetCtx.textBaseline = "top";
+
+      for (let r = 0; r < rows; r++) {
+        const y = r * charH;
+        const cRow = charGrid[r];
+        const colRow = colorGrid[r];
+        const tRow = appearThreshold[r];
+
+        for (let c = 0; c < cols; c++) {
+          if (progress >= 1.0 || tRow[c] <= progress) {
+            targetCtx.fillStyle = colRow[c];
+            targetCtx.fillText(cRow[c], c * charW, y);
+          }
+        }
+      }
+    }
+
+    function buildAscii(img) {
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+
+      const cols = parseInt(colsRange.value, 10);
+      const rows = Math.max(20, Math.floor(cols * (img.height / img.width) * 0.54));
+
+      const offCanvas = document.createElement("canvas");
+      offCanvas.width = cols;
+      offCanvas.height = rows;
+      const offCtx = offCanvas.getContext("2d");
+      offCtx.imageSmoothingEnabled = true;
+      offCtx.imageSmoothingQuality = "high";
+      offCtx.drawImage(img, 0, 0, cols, rows);
+
+      const pixels = offCtx.getImageData(0, 0, cols, rows).data;
+
+      let rawLuma = new Float32Array(cols * rows);
+      const rawColors = new Array(cols * rows);
+
+      for (let i = 0, p = 0; i < pixels.length; i += 4, p++) {
+        const r = pixels[i];
+        const g = pixels[i + 1];
+        const b = pixels[i + 2];
+
+        rawLuma[p] = 0.299 * r + 0.587 * g + 0.114 * b;
+
+        const avg = (r + g + b) / 3;
+        const satBoost = 1.2;
+        const brightBoost = 1.12;
+        const br = Math.min(255, Math.max(0, Math.floor((avg + (r - avg) * satBoost) * brightBoost)));
+        const bg = Math.min(255, Math.max(0, Math.floor((avg + (g - avg) * satBoost) * brightBoost)));
+        const bb = Math.min(255, Math.max(0, Math.floor((avg + (b - avg) * satBoost) * brightBoost)));
+
+        rawColors[p] = `rgb(${br},${bg},${bb})`;
+      }
+
+      if (sharpCheck.checked) {
+        rawLuma = sharpenLuma(rawLuma, cols, rows, 0.6);
+      }
+
+      const sorted = Array.from(rawLuma).sort((a, b) => a - b);
+      const lo = sorted[Math.floor(sorted.length * 0.01)];
+      const hi = sorted[Math.floor(sorted.length * 0.99)];
+
+      const charGrid = new Array(rows);
+      const colorGrid = new Array(rows);
+      const appearThreshold = new Array(rows);
+
+      for (let r = 0; r < rows; r++) {
+        const charRow = new Array(cols);
+        const colorRow = new Array(cols);
+        const threshRow = new Float32Array(cols);
+
+        for (let c = 0; c < cols; c++) {
+          const idx1D = r * cols + c;
+          let norm = Math.max(0, Math.min(1, (rawLuma[idx1D] - lo) / Math.max(hi - lo, 1)));
+          norm = Math.pow(norm, 0.92);
+
+          const charIdx = Math.max(2, Math.min(RAMP.length - 1, Math.floor(norm * (RAMP.length - 1))));
+
+          charRow[c] = RAMP[charIdx];
+          colorRow[c] = rawColors[idx1D];
+          threshRow[c] = Math.random();
+        }
+        charGrid[r] = charRow;
+        colorGrid[r] = colorRow;
+        appearThreshold[r] = threshRow;
+      }
+
+      const targetWidth = 1920;
+      const fontSize = Math.max(5, Math.floor((targetWidth / cols) * 1.65));
+      const fontStr = `bold ${fontSize}px Consolas, Menlo, "Courier New", monospace`;
+      ctx.font = fontStr;
+
+      const charW = ctx.measureText("M").width;
+      const charH = fontSize * 1.12;
+
+      let w = Math.ceil(cols * charW);
+      let h = Math.ceil(rows * charH);
+      if (w % 2 !== 0) w += 1;
+      if (h % 2 !== 0) h += 1;
+
+      canvas.width = w;
+      canvas.height = h;
+
+      currentState = {
+        cols,
+        rows,
+        charGrid,
+        colorGrid,
+        appearThreshold,
+        fontStr,
+        charW,
+        charH,
+        width: w,
+        height: h
+      };
+
+      statusEl.textContent = `HD Grid: ${cols}x${rows} (${(cols * rows).toLocaleString()} chars)`;
+      startTime = performance.now();
+
+      function render(now) {
+        const elapsed = (now - startTime) / 1000;
+        const progress = Math.min(elapsed / INTRO_DURATION, 1.0);
+        drawAsciiFrame(ctx, currentState, progress);
+        animFrameId = requestAnimationFrame(render);
+      }
+
+      animFrameId = requestAnimationFrame(render);
+    }
+
+    replayBtn.addEventListener("click", () => {
+      if (currentImg) startTime = performance.now();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && currentImg) {
+        e.preventDefault();
+        startTime = performance.now();
+      }
+    });
+
+    // Export full 100% revealed frame as .PNG
+    pngBtn.addEventListener("click", () => {
+      if (!currentState) {
+        alert("Select a photo first!");
+        return;
+      }
+
+      const exportCanvas = document.createElement("canvas");
+      exportCanvas.width = currentState.width;
+      exportCanvas.height = currentState.height;
+      const exportCtx = exportCanvas.getContext("2d", { alpha: false });
+
+      drawAsciiFrame(exportCtx, currentState, 1.0);
+
+      exportCanvas.toBlob((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "hd_colored_ascii.png";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        statusEl.textContent = "hd_colored_ascii.png downloaded!";
+      }, "image/png");
+    });
+
+    // Direct .MP4 Export at 12 Mbps
+    recordBtn.addEventListener("click", () => {
+      if (!currentImg) {
+        alert("Select a photo first!");
+        return;
+      }
+
+      const mp4Types = [
+        "video/mp4;codecs=avc1.42E01E",
+        "video/mp4;codecs=avc1",
+        "video/mp4"
+      ];
+      const supportedType = mp4Types.find(type => MediaRecorder.isTypeSupported(type));
+
+      if (!supportedType) {
+        alert("Your browser does not support native MP4 recording. Open this file in latest Chrome, Edge, or Safari.");
+        return;
+      }
+
+      recordBtn.disabled = true;
+      startTime = performance.now();
+
+      const stream = canvas.captureStream(30);
+      const recorder = new MediaRecorder(stream, {
+        mimeType: supportedType,
+        videoBitsPerSecond: 12000000
+      });
+
+      const chunks = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: "video/mp4" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "hd_colored_ascii.mp4";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+        recordBtn.disabled = false;
+        statusEl.textContent = "hd_colored_ascii.mp4 downloaded!";
+      };
+
+      recorder.start();
+      statusEl.textContent = `Recording HD MP4 (${RECORD_DURATION}s)...`;
+
+      setTimeout(() => {
+        if (recorder.state !== "inactive") recorder.stop();
+      }, RECORD_DURATION * 1000);
+    });
+  </script>
+</body>
+</html>
