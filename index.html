@@ -471,56 +471,107 @@
       }, "image/png");
     });
 
-    // Direct .MP4 Export at 12 Mbps
+    // Direct .MP4 Export (Safe 1080p Cap + Error Handling)
     recordBtn.addEventListener("click", () => {
-      if (!currentImg) {
+      if (!currentImg || !currentState) {
         alert("Select a photo first!");
         return;
       }
 
-      const mp4Types = [
-        "video/mp4;codecs=avc1.42E01E",
-        "video/mp4;codecs=avc1",
-        "video/mp4"
+      const mimeCandidates = [
+        { type: "video/mp4;codecs=avc1.42E01E", ext: "mp4" },
+        { type: "video/mp4;codecs=avc1", ext: "mp4" },
+        { type: "video/mp4", ext: "mp4" },
+        { type: "video/webm;codecs=vp9", ext: "webm" },
+        { type: "video/webm", ext: "webm" }
       ];
-      const supportedType = mp4Types.find(type => MediaRecorder.isTypeSupported(type));
+      const chosen = mimeCandidates.find(c => MediaRecorder.isTypeSupported(c.type));
 
-      if (!supportedType) {
-        alert("Your browser does not support native MP4 recording. Open this file in latest Chrome, Edge, or Safari.");
+      if (!chosen) {
+        alert("Your browser does not support canvas video recording.");
         return;
       }
 
-      recordBtn.disabled = true;
-      startTime = performance.now();
+      // Cap recording resolution to max 1920x1080 (prevents H.264 encoder crash)
+      const MAX_DIM = 1920;
+      const scale = Math.min(1, MAX_DIM / Math.max(currentState.width, currentState.height));
+      let recW = Math.floor(currentState.width * scale);
+      let recH = Math.floor(currentState.height * scale);
+      if (recW % 2 !== 0) recW -= 1;
+      if (recH % 2 !== 0) recH -= 1;
 
-      const stream = canvas.captureStream(30);
-      const recorder = new MediaRecorder(stream, {
-        mimeType: supportedType,
-        videoBitsPerSecond: 12000000
-      });
+      const recCanvas = document.createElement("canvas");
+      recCanvas.width = recW;
+      recCanvas.height = recH;
+      const recCtx = recCanvas.getContext("2d", { alpha: false });
+
+      recordBtn.disabled = true;
+      let isRecording = true;
+      const recStart = performance.now();
+      startTime = recStart;
+
+      // Mirror main canvas onto the safe-sized recording canvas
+      function mirrorLoop(now) {
+        if (!isRecording) return;
+        recCtx.drawImage(canvas, 0, 0, recW, recH);
+        if ((now - recStart) / 1000 < RECORD_DURATION) {
+          requestAnimationFrame(mirrorLoop);
+        }
+      }
+      requestAnimationFrame(mirrorLoop);
+
+      const stream = recCanvas.captureStream(30);
+      let recorder;
+
+      try {
+        recorder = new MediaRecorder(stream, {
+          mimeType: chosen.type,
+          videoBitsPerSecond: 8000000
+        });
+      } catch (err) {
+        isRecording = false;
+        recordBtn.disabled = false;
+        alert("Recorder init failed: " + err.message);
+        return;
+      }
 
       const chunks = [];
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) chunks.push(e.data);
       };
 
+      recorder.onerror = (e) => {
+        isRecording = false;
+        recordBtn.disabled = false;
+        statusEl.textContent = "Recording error: " + (e.error?.message || "Encoder failed");
+      };
+
       recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: "video/mp4" });
+        isRecording = false;
+        stream.getTracks().forEach(t => t.stop());
+
+        if (!chunks.length) {
+          recordBtn.disabled = false;
+          statusEl.textContent = "Recording produced empty file.";
+          return;
+        }
+
+        const blob = new Blob(chunks, { type: chosen.type });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "hd_colored_ascii.mp4";
+        a.download = `hd_colored_ascii.${chosen.ext}`;
         document.body.appendChild(a);
         a.click();
         a.remove();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
 
         recordBtn.disabled = false;
-        statusEl.textContent = "hd_colored_ascii.mp4 downloaded!";
+        statusEl.textContent = `hd_colored_ascii.${chosen.ext} downloaded!`;
       };
 
-      recorder.start();
-      statusEl.textContent = `Recording HD MP4 (${RECORD_DURATION}s)...`;
+      recorder.start(250);
+      statusEl.textContent = `Recording ${chosen.ext.toUpperCase()} (${RECORD_DURATION}s)...`;
 
       setTimeout(() => {
         if (recorder.state !== "inactive") recorder.stop();
